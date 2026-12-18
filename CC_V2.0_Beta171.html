@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Calculateur de déport V2.0 Beta 170</title>
+<title>Calculateur de déport V2.0 Beta 171</title>
 <meta name="claude:search" content="Calculateur de contrepoids pour bras de déport caméra (grue, jib). On règle les distances avant et arrière, les poids de la caméra, du bras et des gueuses ; l'appli donne le nombre de gueuses, la charge avant et arrière, la pression au sol et les hauteurs. Interface sombre acier et orange avec schéma interactif.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -154,7 +154,7 @@ footer{text-align:center;font:600 12px/1 var(--t);letter-spacing:2px;color:var(-
 <div class="stripe"></div>
 <header>
   <div class="logo"><b>U</b>CINEGRIP</div>
-  <div class="titre"><h1>Calculateur de déport</h1><span>V2.0 · Beta 170</span></div>
+  <div class="titre"><h1>Calculateur de déport</h1><span>V2.0 · Beta 171</span></div>
   <div class="sp"></div>
   <button class="btn" id="bRaz" title="Revenir aux valeurs de départ">Remise à zéro</button>
   <button class="btn" id="bAide">Aide</button>
@@ -412,13 +412,17 @@ function maj(typing){
   /* Avant / arrière */
   $('kgAr').innerHTML = fr(R.G+R.armR,1)+'<small>kg</small>';
   $('kgAv').innerHTML = fr(R.P+R.armF,1)+'<small>kg</small>';
-  $('detAr').innerHTML = 'Gueuses <b>'+fr(R.G,1)+' kg</b>'+(R.armR>0?' · bras <b>'+fr(R.armR,1)+' kg</b>':'')+'<br>Moment <b>'+fr(R.Mr,1)+' kg·m</b>';
+  /* Beta 171 : l'arrondi des gueuses est montré à part, pour qu'on voie d'où vient l'écart */
+  const arr = R.G - R.Gex;
+  $('detAr').innerHTML = 'Gueuses <b>'+fr(R.G,1)+' kg</b>'+(R.armR>0?' · bras <b>'+fr(R.armR,1)+' kg</b>':'')
+    +(arr>0.05?'<br><span style="color:var(--org)">dont <b style="color:var(--org)">+'+fr(arr,1)+' kg</b> d\'arrondi des gueuses</span><br>Sans arrondi : <b>'+fr(R.Gex+R.armR,1)+' kg</b>':'')
+    +'<br>Moment <b>'+fr(R.Mr,1)+' kg·m</b>';
   $('detAv').innerHTML = 'Charge <b>'+fr(R.P,1)+' kg</b> · bras <b>'+fr(R.armF,1)+' kg</b><br>Moment <b>'+fr(R.Mf,1)+' kg·m</b>';
   /* fléau : penche du côté le plus lourd (écart en % du moment avant, borné) */
   const rel = R.Mf>0 ? R.dM/R.Mf : (R.dM>0?1:0);
   const tilt = clamp(rel*60,-14,14);
   $('fleauBras').setAttribute('transform','rotate('+(-tilt)+' 55 38)');
-  $('angBal').textContent = Math.abs(R.dKgAv)<0.05 ? 'à l\'équilibre' : (R.dM>0?'arrière + ':'avant + ')+fr(Math.abs(R.dKgAv),1)+' kg';
+  $('angBal').textContent = Math.abs(R.dKgAv)<0.05 ? 'à l\'équilibre' : (R.dM>0?'arrondi : arrière + ':'avant + ')+fr(Math.abs(R.dKgAv),1)+' kg';
 
   const e=$('etat'); let cls='ok', T='', Pp='';
   if (R.Mf<=0 && R.MarmR<=0){ cls='av'; T='Rien à équilibrer'; Pp='Active au moins une charge à l\'avant.'; }
@@ -427,8 +431,8 @@ function maj(typing){
   else {
     const pct = R.dM/R.Mf*100;
     cls = pct>15 ? 'ko' : 'av';
-    T = 'Arrière plus lourd de '+fr(R.dKgAv,1)+' kg au bout avant';
-    Pp = 'Avec '+R.N+' gueuse'+(R.N>1?'s':'')+'. Pour un équilibre pile : place les gueuses à <b>'+fr(R.dRbal,2)+' m</b> du pivot au lieu de '+fr(R.dR,2)+' m, ou ajoute '+fr(R.dKgAv,1)+' kg à l\'avant.';
+    T = 'Arrondi des gueuses : +'+fr(R.G-R.Gex,1)+' kg à l\'arrière';
+    Pp = 'Le lest exact est de '+fr(R.Gex,1)+' kg, mais on pose des gueuses entières : '+R.N+' × '+fr(S.wUnit,1)+' kg = '+fr(R.G,1)+' kg. L\'arrière est donc un peu plus lourd (comme '+fr(R.dKgAv,1)+' kg de trop au bout avant). Pour un équilibre pile : place les gueuses à <b>'+fr(R.dRbal,2)+' m</b> du pivot au lieu de '+fr(R.dR,2)+' m, ou ajoute '+fr(R.dKgAv,1)+' kg à l\'avant.';
   }
   e.className='etat '+cls; $('etatT').textContent=T; $('etatP').innerHTML=Pp;
 
