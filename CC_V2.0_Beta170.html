@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calculateur de déport V2.0 Beta 170</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Beta 170 : refonte complète, charte UCineGrip (acier, orange sécurité, Saira, Inter) */
+:root{
+  --acier:#2b2e31; --plaque:#3a3e42; --plaque2:#33373b; --noir:#1a1a1a;
+  --craie:#eceae4; --gris:#a7a59e; --trait:#55595d;
+  --org:#ff6a00; --vert:#4cd964; --rouge:#ff2a2a;
+  --av:#ff6a00;   /* avant = orange */
+  --ar:#5aa9e6;   /* arrière = bleu acier */
+  --t:'Saira Condensed', 'Arial Narrow', sans-serif;
+  --s:'Saira Stencil One', 'Saira Condensed', sans-serif;
+  --i:'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--acier);color:var(--craie);font:15px/1.4 var(--i)}
+body{min-height:100vh;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}
+.stripe{height:10px;flex:0 0 auto;background:repeating-linear-gradient(-45deg,var(--org) 0 14px,var(--noir) 14px 28px)}
+
+/* En-tête */
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--trait)}
+.logo{font:26px/1 var(--s);letter-spacing:.5px;color:var(--craie);white-space:nowrap}
+.logo b{color:var(--org);font-weight:400}
+.titre{display:flex;flex-direction:column;min-width:0}
+.titre h1{margin:0;font:700 20px/1.05 var(--t);text-transform:uppercase;letter-spacing:1px}
+.titre span{font:500 12px/1.2 var(--t);color:var(--gris);letter-spacing:1.5px;text-transform:uppercase}
+header .sp{flex:1}
+.btn{border:1px solid var(--trait);background:transparent;border-radius:6px;padding:7px 12px;font:600 14px/1 var(--t);letter-spacing:1px;text-transform:uppercase;cursor:pointer}
+.btn:hover{border-color:var(--gris)}
+.btn.on{background:var(--org);border-color:var(--org);color:var(--noir)}
+
+/* Mise en page */
+main{flex:1;display:grid;gap:14px;padding:14px;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);align-items:start;max-width:1400px;width:100%;margin:0 auto}
+@media (max-width:900px){main{grid-template-columns:1fr;padding:10px;gap:10px}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+@media (max-width:900px){.col{gap:10px}}
+
+/* Plaques rivetées */
+.plaque{position:relative;background:var(--plaque);border:1px solid #4a4e53;border-radius:8px;padding:14px}
+.plaque::before,.plaque::after{content:'';position:absolute;top:7px;width:6px;height:6px;border-radius:50%;background:#6b7075;box-shadow:inset 0 1px 1px #000}
+.plaque::before{left:7px}.plaque::after{right:7px}
+.etiq{font:700 13px/1 var(--t);color:var(--org);letter-spacing:2.5px;text-transform:uppercase;margin:0 0 10px 4px}
+
+/* Schéma */
+#scene{width:100%;height:auto;display:block;background:#24272a;border-radius:6px;touch-action:none;user-select:none}
+#scene text{font-family:'Saira Condensed',sans-serif}
+.drag{cursor:grab}.drag:active{cursor:grabbing}
+.astuce{font-size:12px;color:var(--gris);margin:8px 2px 0}
+
+/* Balance avant / arrière */
+.balance{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch}
+.cote{border-radius:8px;padding:12px 14px;background:var(--plaque2);border-top:6px solid;display:flex;flex-direction:column;gap:2px;min-width:0}
+.cote.ar{border-color:var(--ar)}.cote.av{border-color:var(--av);text-align:right}
+.cote h3{margin:0;font:700 16px/1 var(--t);letter-spacing:2px;text-transform:uppercase}
+.cote.ar h3{color:var(--ar)}.cote.av h3{color:var(--av)}
+.kg{font:700 clamp(40px,7vw,64px)/1 var(--t);letter-spacing:-.5px;white-space:nowrap}
+.kg small{font-size:.42em;color:var(--gris);margin-left:4px;letter-spacing:0}
+.det{font-size:12.5px;color:var(--gris)}
+.det b{color:var(--craie);font-weight:600}
+.fleau{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:96px}
+.fleau svg{width:110px;height:70px}
+@media (max-width:520px){.balance{grid-template-columns:1fr 1fr}.fleau{grid-column:1/3;grid-row:1;flex-direction:row}.fleau svg{width:90px;height:52px}}
+.etat{margin-top:12px;border-radius:6px;padding:10px 12px;font:600 17px/1.25 var(--t);letter-spacing:.5px;display:flex;gap:10px;align-items:flex-start}
+.etat .pt{width:12px;height:12px;border-radius:50%;flex:0 0 auto;margin-top:4px}
+.etat.ok{background:rgba(76,217,100,.12);border:1px solid rgba(76,217,100,.5)}.etat.ok .pt{background:var(--vert)}
+.etat.av{background:rgba(255,106,0,.12);border:1px solid rgba(255,106,0,.55)}.etat.av .pt{background:var(--org)}
+.etat.ko{background:rgba(255,42,42,.13);border:1px solid rgba(255,42,42,.6)}.etat.ko .pt{background:var(--rouge)}
+@media (max-width:520px){header{flex-wrap:wrap;gap:6px 10px;padding:8px 10px}.logo{font-size:21px}.titre h1{font-size:17px}.titre span{font-size:11px}header .sp{display:none}header .btn{padding:6px 8px;font-size:12.5px}}
+#mini{position:fixed;left:0;right:0;top:0;z-index:40;display:none;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:6px 12px;background:rgba(26,26,26,.94);border-bottom:2px solid var(--org);font:700 24px/1 var(--t)}
+#mini.on{display:grid}#mini .a{color:var(--ar)}#mini .b{color:var(--av);text-align:right}#mini .m{font:600 12.5px/1.1 var(--t);color:var(--gris);text-align:center;letter-spacing:.5px}
+.etat p{margin:2px 0 0;font:400 13px/1.4 var(--i);color:var(--craie);letter-spacing:0}
+
+/* Chiffres clés */
+.chiffres{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+@media (max-width:520px){.chiffres{grid-template-columns:repeat(2,1fr)}}
+.ch{background:var(--plaque2);border-radius:6px;padding:8px 10px}
+.ch span{display:block;font:600 11.5px/1.15 var(--t);color:var(--gris);letter-spacing:1px;text-transform:uppercase}
+.ch b{font:700 26px/1.1 var(--t);color:var(--craie)}
+.ch b.o{color:var(--org)}
+.ch b small{font-size:.55em;color:var(--gris);font-weight:600;margin-left:2px}
+
+/* Onglets */
+.onglets{display:flex;gap:6px;margin-bottom:12px}
+.onglets button{flex:1;padding:10px 4px;border:1px solid var(--trait);border-radius:6px;background:transparent;font:700 15px/1 var(--t);letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;color:var(--gris)}
+.onglets button.on{background:var(--org);border-color:var(--org);color:var(--noir)}
+.onglets button.alerte{border-color:var(--rouge);color:var(--rouge);animation:clig 1s infinite}
+.onglets button.on.alerte{background:var(--rouge);color:#fff}
+@keyframes clig{50%{box-shadow:0 0 0 3px rgba(255,42,42,.35)}}
+.page{display:none;flex-direction:column;gap:10px}.page.on{display:flex}
+
+/* Champs */
+.champ{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"lab lab sw" "sl sl val";align-items:center;gap:4px 10px;background:var(--plaque2);border-radius:6px;padding:8px 10px;border-left:4px solid var(--trait)}
+.champ.av{border-left-color:var(--av)}.champ.ar{border-left-color:var(--ar)}.champ.neu{border-left-color:var(--gris)}
+.champ label{grid-area:lab;font:600 14px/1.1 var(--t);letter-spacing:1px;text-transform:uppercase}
+.champ label i{font-style:normal;color:var(--gris);font-weight:500;text-transform:none;letter-spacing:0;font-family:var(--i);font-size:11.5px;display:block;margin-top:2px}
+.champ .val{grid-area:val;display:flex;align-items:baseline;gap:4px}
+.champ input[type=text]{width:84px;text-align:right;background:var(--noir);border:1px solid var(--trait);border-radius:5px;padding:6px 8px;font:700 20px/1 var(--t)}
+.champ input[type=text]:focus{outline:none;border-color:var(--org)}
+.champ .u{font:600 13px/1 var(--t);color:var(--gris);width:26px}
+.champ input[type=range]{grid-area:sl;width:100%}
+.champ .sw{grid-area:sw}
+.off{opacity:.45}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:420px){.duo{grid-template-columns:1fr}}
+
+input[type=range]{-webkit-appearance:none;appearance:none;height:28px;background:transparent;margin:0;cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--c,var(--org)) var(--p,50%),#55595d var(--p,50%))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--c,var(--org)) var(--p,50%),#55595d var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--craie);border:3px solid var(--c,var(--org));margin-top:-8px}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--craie);border:3px solid var(--c,var(--org))}
+
+/* Interrupteur */
+.sw{position:relative;width:46px;height:24px;border-radius:12px;background:#55595d;border:none;cursor:pointer;padding:0}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--craie);transition:left .15s}
+.sw.on{background:var(--vert)}.sw.on::after{left:25px}
+
+.choix{display:flex;gap:6px;flex-wrap:wrap}
+.choix button{flex:1;min-width:120px;padding:8px;border:1px solid var(--trait);border-radius:6px;background:transparent;font:600 13.5px/1.15 var(--t);letter-spacing:.5px;cursor:pointer;color:var(--gris)}
+.choix button.on{border-color:var(--org);color:var(--craie);background:rgba(255,106,0,.15)}
+.note{font-size:12.5px;color:var(--gris);margin:0 2px}
+
+/* Résultats d'onglet */
+.res{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.res .ch b{font-size:30px}
+
+/* Plaque de calage */
+.plaqueVue{display:flex;justify-content:center;align-items:center;height:150px;background:var(--plaque2);border-radius:6px;position:relative}
+#plq{border:2px solid var(--org);background:repeating-linear-gradient(45deg,rgba(255,106,0,.15) 0 6px,transparent 6px 12px);position:relative;transition:width .15s,height .15s}
+#plq span{position:absolute;font:600 13px/1 var(--t);color:var(--craie);white-space:nowrap}
+#plqW{left:50%;bottom:-18px;transform:translateX(-50%)}#plqH{top:50%;left:calc(100% + 6px);transform:translateY(-50%)}
+
+/* Aide */
+#aide{position:fixed;inset:0;background:rgba(10,11,12,.8);display:none;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:20px}
+#aide.on{display:flex}
+#aide .plaque{max-width:760px;width:100%;padding:22px}
+#aide h2{font:26px/1.1 var(--s);color:var(--org);margin:0 0 10px}
+#aide h3{font:700 17px/1.2 var(--t);letter-spacing:1px;text-transform:uppercase;margin:18px 0 6px;color:var(--craie)}
+#aide p,#aide li{font-size:14px;color:#d6d4ce}
+#aide code{display:block;background:var(--noir);border-left:3px solid var(--org);padding:8px 10px;margin:6px 0;font:500 13.5px/1.5 ui-monospace,Consolas,monospace;color:var(--craie);white-space:pre-wrap}
+footer{text-align:center;font:600 12px/1 var(--t);letter-spacing:2px;color:var(--gris);padding:10px;text-transform:uppercase}
+</style>
+</head>
+<body>
+<div id="mini"><div class="a" id="mAr"></div><div class="m" id="mMid"></div><div class="b" id="mAv"></div></div>
+<div class="stripe"></div>
+<header>
+  <div class="logo"><b>U</b>CINEGRIP</div>
+  <div class="titre"><h1>Calculateur de déport</h1><span>V2.0 · Beta 170</span></div>
+  <div class="sp"></div>
+  <button class="btn" id="bRaz" title="Revenir aux valeurs de départ">Remise à zéro</button>
+  <button class="btn" id="bAide">Aide</button>
+</header>
+
+<main>
+<div class="col">
+  <!-- SCHÉMA -->
+  <section class="plaque">
+    <div class="etiq">Le déport</div>
+    <svg id="scene" viewBox="0 0 1000 430" preserveAspectRatio="xMidYMid meet"></svg>
+    <p class="astuce">Fais glisser la caméra ou les gueuses pour changer les distances, vers le haut ou le bas pour incliner le bras. Le point de pivot se monte et se descend.</p>
+  </section>
+
+  <!-- BALANCE AVANT / ARRIÈRE -->
+  <section class="plaque">
+    <div class="etiq">Charge arrière / charge avant</div>
+    <div class="balance">
+      <div class="cote ar">
+        <h3>◀ Arrière</h3>
+        <div class="kg" id="kgAr">0<small>kg</small></div>
+        <div class="det" id="detAr"></div>
+      </div>
+      <div class="fleau">
+        <svg viewBox="0 0 110 70" id="fleau">
+          <polygon points="55,40 45,62 65,62" fill="#6b7075"/>
+          <g id="fleauBras">
+            <rect x="8" y="35" width="94" height="6" rx="2" fill="#a7a59e"/>
+            <rect x="2" y="24" width="18" height="14" rx="2" fill="#5aa9e6"/>
+            <rect x="90" y="24" width="18" height="14" rx="2" fill="#ff6a00"/>
+          </g>
+          <circle cx="55" cy="38" r="4" fill="#eceae4"/>
+        </svg>
+        <div class="det" id="angBal" style="text-align:center"></div>
+      </div>
+      <div class="cote av">
+        <h3>Avant ▶</h3>
+        <div class="kg" id="kgAv">0<small>kg</small></div>
+        <div class="det" id="detAv"></div>
+      </div>
+    </div>
+    <div class="etat ok" id="etat"><div class="pt"></div><div><span id="etatT">—</span><p id="etatP"></p></div></div>
+    <div class="chiffres">
+      <div class="ch"><span>Gueuses à poser</span><b class="o" id="cGueuses">—</b></div>
+      <div class="ch"><span>Lest arrière exact</span><b id="cLest">0<small>kg</small></b></div>
+      <div class="ch"><span>Charge sur le pivot</span><b id="cPivot">0<small>kg</small></b></div>
+      <div class="ch"><span>Poids total au sol</span><b id="cTotal">0<small>kg</small></b></div>
+    </div>
+  </section>
+</div>
+
+<div class="col">
+  <section class="plaque">
+    <div class="onglets">
+      <button class="on" data-p="1">Réglages</button>
+      <button data-p="2" id="oSol">Sol</button>
+      <button data-p="3">Hauteurs</button>
+    </div>
+
+    <!-- RÉGLAGES -->
+    <div class="page on" id="p1">
+      <div class="duo">
+        <div class="champ ar" data-k="dR"><label>Distance arrière<i>du pivot au centre des gueuses</i></label></div>
+        <div class="champ av" data-k="dF"><label>Distance avant<i>du pivot au centre de la charge</i></label></div>
+      </div>
+      <div class="choix">
+        <button id="bLock" title="Garde la même longueur totale : allonger l'avant raccourcit l'arrière">Longueur totale libre</button>
+      </div>
+      <div class="champ av" data-k="wCam" data-sw="1"><label>Caméra et accessoires</label></div>
+      <div class="champ av" data-k="wHead" data-sw="1"><label>Tête / projecteur</label></div>
+      <div class="champ neu" data-k="wArm" data-sw="1"><label>Poids du bras</label></div>
+      <div class="choix" id="choixBras">
+        <button data-v="tube" class="on">Bras = tout le tube<br><small>avant + arrière, réparti</small></button>
+        <button data-v="avant">Bras = partie avant seule<br><small>comme la V1</small></button>
+      </div>
+      <div class="champ ar" data-k="wUnit" data-sw="1"><label>Poids d'une gueuse<i>coupé = lest exact, sans arrondi</i></label></div>
+      <div class="champ neu" data-k="wBase" data-sw="1"><label>Poids de la base<i>pied, trépied, colonne</i></label></div>
+    </div>
+
+    <!-- SOL -->
+    <div class="page" id="p2">
+      <div class="champ neu" data-k="limSol"><label>Limite du sol<i>charge admise par le plancher</i></label></div>
+      <div class="champ neu" data-k="area"><label>Surface de calage<i>surface d'appui sous la base</i></label></div>
+      <div class="champ neu" data-k="shape"><label>Forme du calage<i>1 = carré, plus = rectangle</i></label></div>
+      <div class="plaqueVue"><div id="plq"><span id="plqW"></span><span id="plqH"></span></div></div>
+      <div class="res">
+        <div class="ch"><span>Pression au sol</span><b id="sP">0</b></div>
+        <div class="ch"><span>Marge</span><b id="sM">0</b></div>
+        <div class="ch"><span>Surface minimale</span><b id="sMin">0</b></div>
+        <div class="ch"><span>Poids total au sol</span><b id="sT">0</b></div>
+      </div>
+      <p class="note">Pression moyenne = poids total ÷ surface de calage, bras à l'équilibre.</p>
+    </div>
+
+    <!-- HAUTEURS -->
+    <div class="page" id="p3">
+      <div class="duo">
+        <div class="champ neu" data-k="h"><label>Hauteur du pivot</label></div>
+        <div class="champ av" data-k="ang"><label>Inclinaison<i>+ = avant qui monte</i></label></div>
+      </div>
+      <div class="champ av" data-k="off"><label>Décalage de l'axe optique<i>sous le bras = négatif</i></label></div>
+      <div class="res">
+        <div class="ch"><span>Hauteur bout avant</span><b class="o" id="hF">0</b></div>
+        <div class="ch"><span>Hauteur bout arrière</span><b id="hR">0</b></div>
+        <div class="ch"><span>Axe optique</span><b class="o" id="hO">0</b></div>
+        <div class="ch"><span>Portée horizontale</span><b id="hP">0</b></div>
+        <div class="ch"><span>Avant au plus haut</span><b id="hFmax">0</b></div>
+        <div class="ch"><span>Axe optique au plus haut</span><b id="hOmax">0</b></div>
+        <div class="ch"><span>Avant au plus bas</span><b id="hFmin">0</b></div>
+        <div class="ch"><span>Arrière au plus haut</span><b id="hRmax">0</b></div>
+      </div>
+      <p class="note" id="hNote">Hauteurs mesurées sur l'axe du bras, inclinaison limitée à 70° ou au contact du sol.</p>
+    </div>
+  </section>
+</div>
+</main>
+<footer>Rossignol Grip Vibe Coding · UCineGrip</footer>
+<div class="stripe"></div>
+
+<!-- AIDE -->
+<div id="aide"><div class="plaque">
+  <h2>Comment ça marche</h2>
+  <p>Le bras tourne autour du pivot. Pour qu'il reste en équilibre, ce qui pousse vers le bas à l'avant doit être compensé par ce qui pousse à l'arrière, chaque poids multiplié par sa distance au pivot (le « moment », en kg·m).</p>
+  <h3>Côté avant</h3>
+  <code>Moment avant = (caméra + tête) × distance avant
+             + poids du bras côté avant × distance avant ÷ 2</code>
+  <h3>Côté arrière</h3>
+  <code>Moment arrière = gueuses × distance arrière
+               + poids du bras côté arrière × distance arrière ÷ 2</code>
+  <h3>Le bras</h3>
+  <p><b>Bras = tout le tube</b> (conseillé) : le poids saisi est celui du tube entier, réparti selon la longueur. Avec 5 m à l'avant et 2,5 m à l'arrière, deux tiers du poids sont à l'avant, un tiers à l'arrière, et ce tiers aide déjà à équilibrer.</p>
+  <p><b>Bras = partie avant seule</b> : le poids saisi est seulement celui de la partie avant (calcul de la V1).</p>
+  <h3>Gueuses</h3>
+  <code>Lest exact = (moment avant − moment du bras arrière) ÷ distance arrière
+Gueuses à poser = lest exact ÷ poids d'une gueuse, arrondi au-dessus</code>
+  <p>Comme on pose des gueuses entières, l'arrière est en général un peu plus lourd. L'appli te dit de combien (ramené en kg au bout avant) et à quelle distance placer les gueuses pour un équilibre parfait.</p>
+  <h3>Charges affichées</h3>
+  <p><b>Charge arrière</b> = gueuses posées + part arrière du bras. <b>Charge avant</b> = caméra + tête + part avant du bras. <b>Charge sur le pivot</b> = tout ce que porte le bras. <b>Poids total au sol</b> = pivot + base.</p>
+  <h3>Sol</h3>
+  <code>Pression = poids total au sol ÷ surface de calage
+Surface minimale = poids total au sol ÷ limite du sol</code>
+  <h3>Hauteurs</h3>
+  <code>Hauteur avant = hauteur du pivot + distance avant × sin(inclinaison)
+Hauteur arrière = hauteur du pivot − distance arrière × sin(inclinaison)
+Portée = distance avant × cos(inclinaison)</code>
+  <p>L'inclinaison est limitée à 70° ou au moment où un bout touche le sol. L'équilibre ne change pas avec l'inclinaison tant que les poids sont sur l'axe du bras.</p>
+  <p><b>Attention :</b> cet outil aide à préparer. Il ne remplace ni la notice du fabricant ni la vérification sur place par une personne compétente.</p>
+  <p style="text-align:right"><button class="btn on" id="bAideF">Compris</button></p>
+</div></div>
+
+<script>
+/* ===== Beta 170 : calculateur de déport, réécrit ===== */
+const DEF = {dR:2.5,dF:5,wCam:25,wHead:10,wArm:50,wUnit:10,wBase:39,limSol:150,area:1.96,shape:1,h:3,ang:0,off:0,
+  on:{wCam:true,wHead:false,wArm:true,wUnit:true,wBase:true}, bras:'tube', lock:false};
+const SPEC = {
+  dR:{min:.3,max:10,st:.05,u:'m',d:2,c:'var(--ar)'}, dF:{min:.3,max:12,st:.05,u:'m',d:2,c:'var(--av)'},
+  wCam:{min:0,max:80,st:.5,u:'kg',d:1,c:'var(--av)'}, wHead:{min:0,max:60,st:.5,u:'kg',d:1,c:'var(--av)'},
+  wArm:{min:0,max:150,st:1,u:'kg',d:1,c:'var(--gris)'}, wUnit:{min:1,max:50,st:.5,u:'kg',d:1,c:'var(--ar)'},
+  wBase:{min:0,max:400,st:1,u:'kg',d:0,c:'var(--gris)'},
+  limSol:{min:50,max:2000,st:10,u:'kg/m²',d:0,c:'var(--gris)'}, area:{min:.1,max:16,st:.01,u:'m²',d:2,c:'var(--gris)'},
+  shape:{min:1,max:6,st:.1,u:'',d:1,c:'var(--gris)'},
+  h:{min:.3,max:8,st:.05,u:'m',d:2,c:'var(--gris)'}, ang:{min:-70,max:70,st:.5,u:'°',d:1,c:'var(--av)'},
+  off:{min:-2,max:2,st:.05,u:'m',d:2,c:'var(--av)'}
+};
+const LS = 'deport_v2';
+let S; try { S = Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(localStorage.getItem(LS)||'{}')); S.on = Object.assign({}, DEF.on, S.on||{}); } catch(e){ S = JSON.parse(JSON.stringify(DEF)); }
+let lockLen = S.dR + S.dF;
+
+const $ = id => document.getElementById(id);
+const fr = (v,d=1) => (Math.round(v*Math.pow(10,d))/Math.pow(10,d)).toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const num = s => parseFloat(String(s).replace(',','.').replace(/\s/g,''));
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const RAD = Math.PI/180;
+
+/* ---- Construction des champs ---- */
+const F = {};
+document.querySelectorAll('.champ').forEach(el => {
+  const k = el.dataset.k, sp = SPEC[k];
+  const r = document.createElement('input'); r.type='range'; r.min=sp.min; r.max=sp.max; r.step=sp.st; r.style.setProperty('--c',sp.c);
+  const v = document.createElement('div'); v.className='val';
+  const t = document.createElement('input'); t.type='text'; t.inputMode='decimal'; t.autocomplete='off';
+  const u = document.createElement('span'); u.className='u'; u.textContent=sp.u;
+  v.append(t,u); el.append(r,v);
+  let sw=null;
+  if (el.dataset.sw){ sw=document.createElement('button'); sw.className='sw'; sw.title='Compter / ne pas compter'; el.appendChild(sw);
+    sw.addEventListener('click',()=>{ S.on[k]=!S.on[k]; maj(); }); }
+  r.addEventListener('input',()=>{ set(k,+r.value); maj(); });
+  t.addEventListener('input',()=>{ const n=num(t.value); if(isFinite(n)){ set(k,n,true); maj(true);} });
+  t.addEventListener('change',()=>{ t.dataset.edit=''; maj(); });
+  t.addEventListener('focus',()=>{ t.dataset.edit='1'; t.select(); });
+  t.addEventListener('blur',()=>{ t.dataset.edit=''; maj(); });
+  F[k]={el,r,t,sw};
+});
+
+function set(k,v,typed){
+  const sp=SPEC[k];
+  /* Saisie au clavier : on accepte au-delà de la réglette, dans des bornes physiques */
+  const lo = typed ? (k==='ang'?-70:(k==='off'?-10:(sp.min>0?Math.min(sp.min,.01):0))) : sp.min;
+  const hi = typed ? (k==='ang'?70:sp.max*5) : sp.max;
+  v = clamp(v,lo,hi);
+  if (S.lock && (k==='dR'||k==='dF')){
+    const o = k==='dR'?'dF':'dR';
+    v = clamp(v, SPEC[k].min, lockLen - SPEC[o].min);
+    S[o] = lockLen - v;
+  }
+  S[k]=v;
+}
+
+/* ---- Calculs (physique) ---- */
+function calc(){
+  const dR=S.dR, dF=S.dF, L=dR+dF;
+  const P = (S.on.wCam?S.wCam:0) + (S.on.wHead?S.wHead:0);          /* charge au bout avant */
+  const arm = S.on.wArm?S.wArm:0;
+  const armF = S.bras==='tube' ? arm*dF/L : arm;                       /* part du bras devant le pivot */
+  const armR = S.bras==='tube' ? arm*dR/L : 0;                         /* part du bras derrière le pivot */
+  const Mf = P*dF + armF*dF/2;                                         /* moment avant (kg·m) */
+  const MarmR = armR*dR/2;                                             /* moment du bras arrière */
+  const Gex = Math.max(0,(Mf-MarmR)/dR);                               /* lest exact */
+  const unitOn = S.on.wUnit && S.wUnit>0;
+  const N = unitOn ? Math.ceil(Gex/S.wUnit - 1e-9) : null;
+  const G = unitOn ? N*S.wUnit : Gex;                                  /* lest réellement posé */
+  const Mr = G*dR + MarmR;                                             /* moment arrière */
+  const dM = Mr - Mf;                                                  /* >0 : arrière plus lourd */
+  const dKgAv = dM/dF;                                                 /* écart ramené au bout avant */
+  const dRbal = G>0 ? (Mf-MarmR)/G : null;                             /* distance des gueuses pour équilibre pile */
+  const pivot = P + arm + G;
+  const base = S.on.wBase?S.wBase:0;
+  const total = pivot + base;
+  const press = total / S.area;
+  /* Hauteurs */
+  const h=S.h, a=S.ang*RAD;
+  const hF = h + dF*Math.sin(a), hR = h - dR*Math.sin(a);
+  const upMax = Math.min(70*RAD, h<dR ? Math.asin(h/dR) : 90*RAD);    /* avant qui monte : arrière touche le sol */
+  const dnMax = Math.min(70*RAD, h<dF ? Math.asin(h/dF) : 90*RAD);    /* avant qui descend : avant touche le sol */
+  return {dR,dF,L,P,arm,armF,armR,Mf,MarmR,Gex,N,G,Mr,dM,dKgAv,dRbal,pivot,base,total,press,unitOn,
+    hF,hR,reach:dF*Math.cos(a),hO:hF+S.off,
+    hFmax:h+dF*Math.sin(upMax), hFmin:h-dF*Math.sin(dnMax), hRmax:h+dR*Math.sin(dnMax), upMax, dnMax};
+}
+
+/* ---- Affichage ---- */
+function maj(typing){
+  /* bornes de l'inclinaison selon la hauteur */
+  const lim = calcLim(); S.ang = clamp(S.ang, -lim.dn, lim.up);
+  for (const k in F){
+    const f=F[k], sp=SPEC[k];
+    f.r.value=S[k]; const p=(clamp(S[k],sp.min,sp.max)-sp.min)/(sp.max-sp.min)*100; f.r.style.setProperty('--p',p+'%');
+    if (!f.t.dataset.edit) f.t.value = fr(S[k],sp.d);
+    if (f.sw){ f.sw.classList.toggle('on',!!S.on[k]); f.el.classList.toggle('off',!S.on[k]); }
+  }
+  $('bLock').classList.toggle('on',S.lock);
+  $('bLock').textContent = S.lock ? 'Longueur totale bloquée à '+fr(lockLen,2)+' m' : 'Longueur totale libre ('+fr(S.dR+S.dF,2)+' m)';
+  document.querySelectorAll('#choixBras button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.bras));
+
+  const R = calc();
+  /* Avant / arrière */
+  $('kgAr').innerHTML = fr(R.G+R.armR,1)+'<small>kg</small>';
+  $('kgAv').innerHTML = fr(R.P+R.armF,1)+'<small>kg</small>';
+  $('detAr').innerHTML = 'Gueuses <b>'+fr(R.G,1)+' kg</b>'+(R.armR>0?' · bras <b>'+fr(R.armR,1)+' kg</b>':'')+'<br>Moment <b>'+fr(R.Mr,1)+' kg·m</b>';
+  $('detAv').innerHTML = 'Charge <b>'+fr(R.P,1)+' kg</b> · bras <b>'+fr(R.armF,1)+' kg</b><br>Moment <b>'+fr(R.Mf,1)+' kg·m</b>';
+  /* fléau : penche du côté le plus lourd (écart en % du moment avant, borné) */
+  const rel = R.Mf>0 ? R.dM/R.Mf : (R.dM>0?1:0);
+  const tilt = clamp(rel*60,-14,14);
+  $('fleauBras').setAttribute('transform','rotate('+(-tilt)+' 55 38)');
+  $('angBal').textContent = Math.abs(R.dKgAv)<0.05 ? 'à l\'équilibre' : (R.dM>0?'arrière + ':'avant + ')+fr(Math.abs(R.dKgAv),1)+' kg';
+
+  const e=$('etat'); let cls='ok', T='', Pp='';
+  if (R.Mf<=0 && R.MarmR<=0){ cls='av'; T='Rien à équilibrer'; Pp='Active au moins une charge à l\'avant.'; }
+  else if (R.MarmR > R.Mf){ cls='ko'; T='Arrière trop lourd même sans gueuse'; Pp='La partie arrière du bras pèse plus que l\'avant : ajoute '+fr((R.MarmR-R.Mf)/R.dF,1)+' kg au bout avant, ou raccourcis l\'arrière.'; }
+  else if (!R.unitOn || Math.abs(R.dKgAv)<0.05){ T='Équilibré'; Pp='Lest exact : '+fr(R.Gex,1)+' kg à '+fr(R.dR,2)+' m du pivot.'; }
+  else {
+    const pct = R.dM/R.Mf*100;
+    cls = pct>15 ? 'ko' : 'av';
+    T = 'Arrière plus lourd de '+fr(R.dKgAv,1)+' kg au bout avant';
+    Pp = 'Avec '+R.N+' gueuse'+(R.N>1?'s':'')+'. Pour un équilibre pile : place les gueuses à <b>'+fr(R.dRbal,2)+' m</b> du pivot au lieu de '+fr(R.dR,2)+' m, ou ajoute '+fr(R.dKgAv,1)+' kg à l\'avant.';
+  }
+  e.className='etat '+cls; $('etatT').textContent=T; $('etatP').innerHTML=Pp;
+
+  $('mAr').textContent='◀ '+fr(R.G+R.armR,1)+' kg'; $('mAv').textContent=fr(R.P+R.armF,1)+' kg ▶';
+  $('mMid').textContent=(R.unitOn?R.N+' gueuses · ':'')+$('angBal').textContent;
+  $('cGueuses').innerHTML = R.unitOn ? R.N+'<small>× '+fr(S.wUnit,1)+' kg</small>' : '—';
+  $('cLest').innerHTML = fr(R.Gex,1)+'<small>kg</small>';
+  $('cPivot').innerHTML = fr(R.pivot,1)+'<small>kg</small>';
+  $('cTotal').innerHTML = fr(R.total,1)+'<small>kg</small>';
+
+  /* Sol */
+  const danger = R.press > S.limSol;
+  $('sP').innerHTML = fr(R.press,0)+'<small>kg/m²</small>'; $('sP').style.color = danger?'var(--rouge)':'var(--vert)';
+  const m = S.limSol - R.press;
+  $('sM').innerHTML = (m>0?'+':'')+fr(m,0)+'<small>kg/m²</small>'; $('sM').style.color = m<0?'var(--rouge)':'var(--craie)';
+  $('sMin').innerHTML = fr(R.total/S.limSol,2)+'<small>m²</small>';
+  $('sT').innerHTML = fr(R.total,1)+'<small>kg</small>';
+  $('oSol').classList.toggle('alerte',danger);
+  const w = Math.sqrt(S.area/S.shape), hh = S.area/w;   /* w ≤ hh ; w × hh = surface */
+  $('plqW').textContent = fr(hh,2)+' m'; $('plqH').textContent = fr(w,2)+' m';
+  const MX=120; $('plq').style.width = MX+'px'; $('plq').style.height = (MX*w/hh)+'px';
+
+  /* Hauteurs */
+  const mm = v => fr(v,2)+'<small>m</small>';
+  $('hF').innerHTML=mm(R.hF); $('hR').innerHTML=mm(R.hR); $('hO').innerHTML=mm(R.hO); $('hP').innerHTML=mm(R.reach);
+  $('hFmax').innerHTML=mm(R.hFmax); $('hOmax').innerHTML=mm(R.hFmax+S.off); $('hFmin').innerHTML=mm(R.hFmin); $('hRmax').innerHTML=mm(R.hRmax);
+  $('hNote').textContent = 'Hauteurs sur l\'axe du bras. Inclinaison possible : de −'+fr(R.dnMax/RAD,1)+'° à +'+fr(R.upMax/RAD,1)+'° (70° ou contact d\'un bout avec le sol).';
+
+  dessin(R);
+  if (!typing) try{ localStorage.setItem(LS, JSON.stringify(S)); }catch(e){}
+}
+function calcLim(){
+  const h=S.h;
+  return {up:Math.min(70, S.h<S.dR?Math.asin(h/S.dR)/RAD:90), dn:Math.min(70, S.h<S.dF?Math.asin(h/S.dF)/RAD:90)};
+}
+
+/* ---- Schéma SVG ---- */
+const svg=$('scene'), NS='http://www.w3.org/2000/svg';
+let VIEW={k:50,px:500,gy:390};
+function E(tag,at,parent){ const e=document.createElementNS(NS,tag); for(const a in at) e.setAttribute(a,at[a]); (parent||svg).appendChild(e); return e; }
+function T(x,y,txt,at,parent){ const e=E('text',Object.assign({x,y},at),parent); e.textContent=txt; return e; }
+
+function dessin(R){
+  svg.innerHTML='';
+  const W = svg.clientWidth && svg.clientWidth < 640 ? 640 : 1000, H = W<1000 ? 470 : 430, gy = H-45, top = 40;
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  const a=S.ang*RAD, ca=Math.cos(a), sa=Math.sin(a);
+  /* boîte englobante en mètres (x depuis le pivot, y depuis le sol) */
+  const xs=[-R.dR*ca-0.5, R.dF*ca+0.6, -1, 1], ys=[S.h+R.dF*sa+0.6, S.h-R.dR*sa+0.7, S.h+0.6, S.h+R.dF*Math.sin(R.upMax)*0];
+  const xmin=Math.min(...xs), xmax=Math.max(...xs), ymax=Math.max(...ys,1);
+  const k=Math.min((W-80)/(xmax-xmin), (gy-top)/ymax);
+  const px = 40 + (-xmin)*k + ((W-80)-(xmax-xmin)*k)/2;
+  VIEW={k,px,gy};
+  const X=m=>px+m*k, Y=m=>gy-m*k;
+
+  /* grille en mètres */
+  const step = k<25?5:(k<45?2:(k>160?.5:1));
+  const g=E('g',{stroke:'#33373b','stroke-width':1});
+  for(let m=Math.ceil((0-px)/k/step)*step; X(m)<W; m+=step) E('line',{x1:X(m),y1:0,x2:X(m),y2:gy},g);
+  for(let m=step; Y(m)>0; m+=step){ E('line',{x1:0,y1:Y(m),x2:W,y2:Y(m)},g); T(6,Y(m)-4,fr(m,step<1?1:0)+' m',{fill:'#6b7075','font-size':14}); }
+  /* sol */
+  E('rect',{x:0,y:gy,width:W,height:H-gy,fill:'#1f2224'});
+  E('line',{x1:0,y1:gy,x2:W,y2:gy,stroke:'#a7a59e','stroke-width':2});
+  for(let x=-20;x<W;x+=18) E('line',{x1:x,y1:gy+16,x2:x+16,y2:gy,stroke:'#3a3e42','stroke-width':2});
+
+  /* calage + base */
+  const w=Math.sqrt(S.area/S.shape)*k, pv={x:X(0),y:Y(S.h)};
+  const danger=R.press>S.limSol;
+  E('rect',{x:pv.x-w/2,y:gy-7,width:w,height:7,fill:danger?'#ff2a2a':'#a7a59e',rx:1});
+  E('line',{x1:pv.x,y1:pv.y,x2:pv.x-w/2+4,y2:gy-7,stroke:'#6b7075','stroke-width':3});
+  E('line',{x1:pv.x,y1:pv.y,x2:pv.x+w/2-4,y2:gy-7,stroke:'#6b7075','stroke-width':3});
+  E('rect',{x:pv.x-5,y:pv.y,width:10,height:gy-7-pv.y,fill:'#8a8e93'});
+
+  /* bras */
+  const ar={x:X(-R.dR*ca),y:Y(S.h-R.dR*sa)}, av={x:X(R.dF*ca),y:Y(S.h+R.dF*sa)};
+  const bt=Math.max(6,0.12*k);
+  E('line',{x1:ar.x,y1:ar.y,x2:pv.x,y2:pv.y,stroke:'#5aa9e6','stroke-width':bt,'stroke-linecap':'round'});
+  E('line',{x1:pv.x,y1:pv.y,x2:av.x,y2:av.y,stroke:'#ff6a00','stroke-width':bt,'stroke-linecap':'round'});
+
+  /* cotes horizontales des distances (bras à plat) */
+  const cy=gy+30;
+  const cote=(x1,x2,txt,col)=>{ E('line',{x1,y1:cy,x2,y2:cy,stroke:col,'stroke-width':2}); E('line',{x1,y1:cy-7,x2:x1,y2:cy+7,stroke:col,'stroke-width':2}); E('line',{x1:x2,y1:cy-7,x2,y2:cy+7,stroke:col,'stroke-width':2});
+    const tx=T((x1+x2)/2,cy-6,txt,{fill:col,'font-size':17,'font-weight':700,'text-anchor':'middle'}); };
+  cote(ar.x,pv.x,fr(R.dR,2)+' m','#5aa9e6'); cote(pv.x,av.x,fr(R.dF,2)+' m','#ff6a00');
+
+  /* gueuses : une tranche par gueuse (au plus 14 dessinées) */
+  const gW=Math.max(34,0.45*k), sl=Math.max(5,Math.min(14,0.07*k));
+  const nDraw = R.unitOn ? Math.min(R.N,14) : Math.max(1,Math.min(14,Math.round(R.G/10)));
+  const gG=E('g',{class:'drag',id:'dGue'});
+  for(let i=0;i<Math.max(nDraw,1);i++) E('rect',{x:ar.x-gW/2,y:ar.y+bt/2+i*(sl+2),width:gW,height:sl,rx:2,fill:nDraw?'#5aa9e6':'none',stroke:'#cfe6f8','stroke-width':1.2,'stroke-dasharray':nDraw?'':'4 3'},gG);
+  E('rect',{x:ar.x-gW/2-10,y:ar.y-30,width:gW+20,height:Math.max(nDraw,1)*(sl+2)+50,fill:'transparent'},gG);
+  if (R.unitOn && R.N>14) T(ar.x,ar.y+bt/2+14*(sl+2)+16,'+'+(R.N-14),{fill:'#cfe6f8','font-size':15,'text-anchor':'middle'},gG);
+
+  /* caméra suspendue */
+  const cs=Math.max(30,0.42*k);
+  const gC=E('g',{class:'drag',id:'dCam'});
+  E('line',{x1:av.x,y1:av.y,x2:av.x,y2:av.y+bt/2+cs*.25,stroke:'#eceae4','stroke-width':3},gC);
+  E('rect',{x:av.x-cs/2,y:av.y+bt/2+cs*.25,width:cs,height:cs*.7,rx:4,fill:'#1a1a1a',stroke:'#ff6a00','stroke-width':2.5},gC);
+  E('circle',{cx:av.x+cs/2+cs*.12,cy:av.y+bt/2+cs*.6,r:cs*.2,fill:'#3a3e42',stroke:'#ff6a00','stroke-width':2},gC);
+  if (S.off){ const oy=Y(S.h+R.dF*sa+S.off); E('line',{x1:av.x-cs*.9,y1:oy,x2:av.x+cs*1.2,y2:oy,stroke:'#4cd964','stroke-width':1.5,'stroke-dasharray':'6 4'},gC); }
+  E('rect',{x:av.x-cs,y:av.y-30,width:cs*2.2,height:cs*1.3+40,fill:'transparent'},gC);
+
+  /* flèches de charge, grandes et lisibles */
+  const fleche=(x,y,txt,col,side)=>{
+    const y0=Math.max(top-4, y-92), y1=y-22;
+    E('line',{x1:x,y1:y0+26,x2:x,y2:y1,stroke:col,'stroke-width':5});
+    E('polygon',{points:`${x-10},${y1-6} ${x+10},${y1-6} ${x},${y1+8}`,fill:col});
+    const lab=E('g',{});
+    const tw=txt.length*13+24, tx=clamp(x-tw/2,4,W-tw-4);
+    E('rect',{x:tx,y:y0-4,width:tw,height:30,rx:4,fill:col},lab);
+    T(tx+tw/2,y0+19,txt,{fill:'#1a1a1a','font-size':22,'font-weight':700,'text-anchor':'middle'},lab);
+  };
+  fleche(ar.x,ar.y,'◀ '+fr(R.G+R.armR,1)+' kg','#5aa9e6');
+  fleche(av.x,av.y,fr(R.P+R.armF,1)+' kg ▶','#ff6a00');
+
+  /* pivot */
+  const gP=E('g',{class:'drag',id:'dPiv'});
+  E('circle',{cx:pv.x,cy:pv.y,r:Math.max(9,.1*k),fill:'#eceae4',stroke:'#1a1a1a','stroke-width':3},gP);
+  E('circle',{cx:pv.x,cy:pv.y,r:26,fill:'transparent'},gP);
+  T(pv.x+16,pv.y+28,'H '+fr(S.h,2)+' m',{fill:'#a7a59e','font-size':15});
+  if (Math.abs(S.ang)>0.05) T(pv.x,pv.y-22,(S.ang>0?'+':'')+fr(S.ang,1)+'°',{fill:'#eceae4','font-size':17,'font-weight':700,'text-anchor':'middle'});
+  /* hauteurs des bouts */
+  T(av.x+cs*.8,av.y-6,fr(R.hF,2)+' m',{fill:'#ff6a00','font-size':15});
+  T(ar.x-gW/2-6,ar.y-6,fr(R.hR,2)+' m',{fill:'#5aa9e6','font-size':15,'text-anchor':'end'});
+  /* pivot : charge totale */
+  T(pv.x+w/2+8,gy-10,'au sol '+fr(R.total,0)+' kg',{fill:danger?'#ff2a2a':'#a7a59e','font-size':15});
+}
+
+/* ---- Glisser sur le schéma ---- */
+let drag=null;
+function ptSvg(e){ const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+svg.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('g.drag'); if(!g) return;
+  const p=ptSvg(e); drag={id:g.id,x:p.x,y:p.y,dR:S.dR,dF:S.dF,h:S.h,ang:S.ang,k:VIEW.k};
+  svg.setPointerCapture(e.pointerId); e.preventDefault();
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag) return;
+  const p=ptSvg(e), dx=(p.x-drag.x)/drag.k, dy=(p.y-drag.y)/drag.k;
+  const ca=Math.cos(drag.ang*RAD)||1;
+  if (drag.id==='dCam'){ set('dF', drag.dF + dx/ca); const L=calcLim(); S.ang=clamp(drag.ang - dy/Math.max(S.dF,.3)/RAD, -L.dn, L.up); }
+  else if (drag.id==='dGue'){ set('dR', drag.dR - dx/ca); const L=calcLim(); S.ang=clamp(drag.ang + dy/Math.max(S.dR,.3)/RAD, -L.dn, L.up); }
+  else if (drag.id==='dPiv'){ set('h', drag.h - dy); }
+  S.dR=Math.round(S.dR*100)/100; S.dF=Math.round(S.dF*100)/100; S.h=Math.round(S.h*100)/100; S.ang=Math.round(S.ang*2)/2;
+  maj(true);
+});
+const fin=()=>{ if(drag){ drag=null; maj(); } };
+svg.addEventListener('pointerup',fin); svg.addEventListener('pointercancel',fin);
+
+/* ---- Boutons ---- */
+document.querySelectorAll('.onglets button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.onglets button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='p'+b.dataset.p));
+}));
+$('bLock').addEventListener('click',()=>{ S.lock=!S.lock; lockLen=S.dR+S.dF; maj(); });
+document.querySelectorAll('#choixBras button').forEach(b=>b.addEventListener('click',()=>{ S.bras=b.dataset.v; maj(); }));
+$('bAide').addEventListener('click',()=>$('aide').classList.add('on'));
+$('bAideF').addEventListener('click',()=>$('aide').classList.remove('on'));
+$('aide').addEventListener('click',e=>{ if(e.target.id==='aide') $('aide').classList.remove('on'); });
+$('bRaz').addEventListener('click',()=>{ S=JSON.parse(JSON.stringify(DEF)); lockLen=S.dR+S.dF; maj(); });
+window.addEventListener('resize',()=>maj(true));
+
+/* Bandeau avant/arrière toujours visible quand le bloc des charges sort de l'écran */
+try{ new IntersectionObserver(es=>es.forEach(x=>$('mini').classList.toggle('on',!x.isIntersecting && x.boundingClientRect.top<0)),{threshold:0}).observe(document.querySelector('.balance')); }catch(e){}
+
+/* Accès pour les tests */
+window.__deport = {S, calc:()=>calc(), set:(k,v)=>{S[k]=v; maj();}, setOn:(k,v)=>{S.on[k]=v; maj();}, get state(){return S;}};
+maj();
+</script>
+</body>
+</html>
