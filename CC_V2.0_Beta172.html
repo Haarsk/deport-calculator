@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Calculateur de déport V2.0 Beta 171</title>
+<title>Calculateur de déport V2.0 Beta 172</title>
 <meta name="claude:search" content="Calculateur de contrepoids pour bras de déport caméra (grue, jib). On règle les distances avant et arrière, les poids de la caméra, du bras et des gueuses ; l'appli donne le nombre de gueuses, la charge avant et arrière, la pression au sol et les hauteurs. Interface sombre acier et orange avec schéma interactif.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -154,7 +154,7 @@ footer{text-align:center;font:600 12px/1 var(--t);letter-spacing:2px;color:var(-
 <div class="stripe"></div>
 <header>
   <div class="logo"><b>U</b>CINEGRIP</div>
-  <div class="titre"><h1>Calculateur de déport</h1><span>V2.0 · Beta 171</span></div>
+  <div class="titre"><h1>Calculateur de déport</h1><span>V2.0 · Beta 172</span></div>
   <div class="sp"></div>
   <button class="btn" id="bRaz" title="Revenir aux valeurs de départ">Remise à zéro</button>
   <button class="btn" id="bAide">Aide</button>
@@ -164,9 +164,9 @@ footer{text-align:center;font:600 12px/1 var(--t);letter-spacing:2px;color:var(-
 <div class="col">
   <!-- SCHÉMA -->
   <section class="plaque">
-    <div class="etiq">Le déport</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px"><div class="etiq" style="margin-bottom:0">Le déport</div><button class="btn" id="bLockDraw" title="Bloque les longueurs et la hauteur : sur le dessin, on ne fait plus qu'incliner le bras">Lock</button></div>
     <svg id="scene" viewBox="0 0 1000 430" preserveAspectRatio="xMidYMid meet"></svg>
-    <p class="astuce">Fais glisser la caméra ou les gueuses pour changer les distances, vers le haut ou le bas pour incliner le bras. Le point de pivot se monte et se descend.</p>
+    <p class="astuce">Fais glisser la caméra ou les gueuses pour changer les distances, vers le haut ou le bas pour incliner le bras. Le point de pivot se monte et se descend. Lock bloque les longueurs et la hauteur : on ne fait plus qu'incliner le bras.</p>
   </section>
 
   <!-- BALANCE AVANT / ARRIÈRE -->
@@ -405,6 +405,8 @@ function maj(typing){
     if (f.sw){ f.sw.classList.toggle('on',!!S.on[k]); f.el.classList.toggle('off',!S.on[k]); }
   }
   $('bLock').classList.toggle('on',S.lock);
+  $('bLockDraw').classList.toggle('on',!!S.lockDraw); $('bLockDraw').textContent = S.lockDraw ? 'Lock : bloqué' : 'Lock';
+  ['dR','dF','h'].forEach(k=>{ F[k].r.disabled=!!S.lockDraw; F[k].t.readOnly=!!S.lockDraw; F[k].el.classList.toggle('off',!!S.lockDraw); });
   $('bLock').textContent = S.lock ? 'Longueur totale bloquée à '+fr(lockLen,2)+' m' : 'Longueur totale libre ('+fr(S.dR+S.dF,2)+' m)';
   document.querySelectorAll('#choixBras button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.bras));
 
@@ -483,9 +485,11 @@ function dessin(R){
   /* boîte englobante en mètres (x depuis le pivot, y depuis le sol) */
   const xs=[-R.dR*ca-0.5, R.dF*ca+0.6, -1, 1], ys=[S.h+R.dF*sa+0.6, S.h-R.dR*sa+0.7, S.h+0.6, S.h+R.dF*Math.sin(R.upMax)*0];
   const xmin=Math.min(...xs), xmax=Math.max(...xs), ymax=Math.max(...ys,1);
-  const k=Math.min((W-80)/(xmax-xmin), (gy-top)/ymax);
-  const px = 40 + (-xmin)*k + ((W-80)-(xmax-xmin)*k)/2;
-  VIEW={k,px,gy};
+  /* Beta 172 : pendant un glissement, l'échelle du dessin reste figée */
+  const k = (drag && drag.vk && drag.W===W) ? drag.vk : Math.min((W-80)/(xmax-xmin), (gy-top)/ymax);
+  const px = (drag && drag.vk && drag.W===W) ? drag.vpx : 40 + (-xmin)*k + ((W-80)-(xmax-xmin)*k)/2;
+  const vbW=W;
+  VIEW={k,px,gy,W:vbW};
   const X=m=>px+m*k, Y=m=>gy-m*k;
 
   /* grille en mètres */
@@ -566,14 +570,20 @@ let drag=null;
 function ptSvg(e){ const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
 svg.addEventListener('pointerdown',e=>{
   const g=e.target.closest('g.drag'); if(!g) return;
-  const p=ptSvg(e); drag={id:g.id,x:p.x,y:p.y,dR:S.dR,dF:S.dF,h:S.h,ang:S.ang,k:VIEW.k};
+  const p=ptSvg(e); if (S.lockDraw && g.id==='dPiv') return;
+  drag={id:g.id,x:p.x,y:p.y,dR:S.dR,dF:S.dF,h:S.h,ang:S.ang,k:VIEW.k,vk:VIEW.k,vpx:VIEW.px,W:VIEW.W};
   svg.setPointerCapture(e.pointerId); e.preventDefault();
 });
 svg.addEventListener('pointermove',e=>{
   if(!drag) return;
   const p=ptSvg(e), dx=(p.x-drag.x)/drag.k, dy=(p.y-drag.y)/drag.k;
   const ca=Math.cos(drag.ang*RAD)||1;
-  if (drag.id==='dCam'){ set('dF', drag.dF + dx/ca); const L=calcLim(); S.ang=clamp(drag.ang - dy/Math.max(S.dF,.3)/RAD, -L.dn, L.up); }
+  if (S.lockDraw){ /* Lock : longueurs et hauteur bloquées, seule l'inclinaison change */
+    const L=calcLim();
+    if (drag.id==='dCam') S.ang=clamp(drag.ang - dy/Math.max(S.dF,.3)/RAD, -L.dn, L.up);
+    else if (drag.id==='dGue') S.ang=clamp(drag.ang + dy/Math.max(S.dR,.3)/RAD, -L.dn, L.up);
+  }
+  else if (drag.id==='dCam'){ set('dF', drag.dF + dx/ca); const L=calcLim(); S.ang=clamp(drag.ang - dy/Math.max(S.dF,.3)/RAD, -L.dn, L.up); }
   else if (drag.id==='dGue'){ set('dR', drag.dR - dx/ca); const L=calcLim(); S.ang=clamp(drag.ang + dy/Math.max(S.dR,.3)/RAD, -L.dn, L.up); }
   else if (drag.id==='dPiv'){ set('h', drag.h - dy); }
   S.dR=Math.round(S.dR*100)/100; S.dF=Math.round(S.dF*100)/100; S.h=Math.round(S.h*100)/100; S.ang=Math.round(S.ang*2)/2;
@@ -587,6 +597,7 @@ document.querySelectorAll('.onglets button').forEach(b=>b.addEventListener('clic
   document.querySelectorAll('.onglets button').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='p'+b.dataset.p));
 }));
+$('bLockDraw').addEventListener('click',()=>{ S.lockDraw=!S.lockDraw; maj(); });
 $('bLock').addEventListener('click',()=>{ S.lock=!S.lock; lockLen=S.dR+S.dF; maj(); });
 document.querySelectorAll('#choixBras button').forEach(b=>b.addEventListener('click',()=>{ S.bras=b.dataset.v; maj(); }));
 $('bAide').addEventListener('click',()=>$('aide').classList.add('on'));
